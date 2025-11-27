@@ -1,0 +1,93 @@
+embeddings:
+  current: v1
+  versions:
+    v1:
+      examples:
+        - question: "Как создать контекстный менеджер, который измеряет время выполнения блока кода и записывает результат в файл?"
+          answer: |
+            Пример реализации контекстного менеджера:
+        
+            ```python
+            from time import perf_counter
+            from contextlib import contextmanager
+        
+            @contextmanager
+            def timer_logger(filename):
+                start = perf_counter()
+                try:
+                    yield
+                finally:
+                    end = perf_counter()
+                    with open(filename, "a") as f:
+                        f.write(f"Execution time: {{end - start:.4f}} seconds\n")
+        
+            # Использование
+            with timer_logger("timings.txt"):
+                data = [x**2 for x in range(1000000)]
+            ```
+        
+            **Пояснение:** Декоратор `@contextmanager` позволяет создать контекстный менеджер без написания отдельного класса. Время замеряется с помощью `perf_counter()`, а результат записывается в файл при выходе из контекста, даже если возникло исключение.
+
+        - question: "Как организовать конкурентное выполнение трёх асинхронных задач с ограничением: чтобы одновременно выполнялось не более двух задач?"
+          answer: |
+            ```python
+            import asyncio
+        
+            async def task(id, delay):
+                print(f"Задача {{id}} началась")
+                await asyncio.sleep(delay)
+                print(f"Задача {{id}} завершилась")
+                return id
+        
+            async def main():
+                semaphore = asyncio.Semaphore(2)  # Ограничение: 2 параллельных задачи
+                
+                async def bounded_task(id, delay):
+                    async with semaphore:
+                        return await task(id, delay)
+                
+                tasks = [bounded_task(i, 3 - i) for i in range(1, 4)]
+                results = await asyncio.gather(*tasks)
+                print("Все задачи завершены. Результаты:", results)
+        
+            asyncio.run(main())
+            ```
+        
+            Семафор `Semaphore(2)` ограничивает количество одновременных запущенных корутин. Задачи выполняются конкурентно, но не более двух параллельно. Вывод будет:
+        
+            ```
+            Задача 1 началась
+            Задача 2 началась
+            Задача 2 завершилась
+            Задача 3 началась
+            Задача 1 завершилась
+            Задача 3 завершилась
+            ```
+
+        - question: "Как создать метакласс в Python, который автоматически добавляет префикс \"Custom_\" к именам всех методов класса, кроме магических методов (начинающихся с __)?"
+          answer: |
+            ```python
+            class PrefixMeta(type):
+                def __new__(cls, name, bases, dct):
+                    new_dct = {{}}
+                    for attr_name, attr_value in dct.items():
+                        if not attr_name.startswith("__") and callable(attr_value):
+                            new_name = f"Custom_{{attr_name}}"
+                            new_dct[new_name] = attr_value
+                        else:
+                            new_dct[attr_name] = attr_value
+                    return super().__new__(cls, name, bases, new_dct)
+        
+            class MyClass(metaclass=PrefixMeta):
+                def test_method(self):
+                    return "Original"
+                
+                def __magic_method(self):
+                    return "Magic"
+        
+            obj = MyClass()
+            print(obj.Custom_test_method())  # Вывод: "Original"
+            # print(obj.test_method())       # AttributeError: метод переименован
+            ```
+        
+            Метакласс `PrefixMeta` перехватывает создание класса и модифицирует его словарь атрибутов. Все пользовательские методы получают префикс `Custom_`, а магические методы остаются без изменений.
